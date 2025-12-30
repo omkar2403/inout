@@ -1,0 +1,267 @@
+/* Mobile Responsive Styles */
+.content {
+  height: 100vh !important;
+  display: flex;
+  flex-direction: column;
+  padding: 1vh !important;
+}
+
+#cameraDiv:not([style*="display: none"])~.idle {
+  display: none !important;
+}
+
+#cameraDiv:not([style*="display: none"])~.idle+.stats-row {
+  display: none !important;
+}
+
+@media (max-width: 768px) {
+  .col-md-5 {
+    flex: 0 0 40%;
+    max-width: 40%;
+  }
+
+  .col-md-7 {
+    width: 100% !important;
+    margin: 0 !important;
+  }
+
+  .card {
+    min-height: auto !important;
+    margin-bottom: 15px;
+  }
+
+  .analogclock {
+    display: none !important;
+  }
+
+  .col-md-3 {
+    width: 48% !important;
+    display: inline-block !important;
+    margin: 1% !important;
+  }
+
+  .card-stats {
+    margin-bottom: 10px;
+  }
+
+  h2 {
+    font-size: 1.5rem !important;
+    text-align: center !important;
+    margin-bottom: 20px !important;
+  }
+
+  .content {
+    padding: 10px !important;
+  }
+
+  h3 {
+    font-size: 1.3rem !important;
+    margin-bottom: 1px !important;
+  }
+
+  .btn-lg {
+    padding: 12px 24px !important;
+    font-size: 16px !important;
+    margin: 20px 0 !important;
+  }
+
+  #scanner,
+  #cameraPreview {
+    height: 200px !important;
+  }
+
+  input#usn {
+    margin: 20px auto !important;
+  }
+
+  .idle {
+    margin-top: 30px !important;
+  }
+
+  .stats-row {
+    clear: both !important;
+    width: 100% !important;
+    margin-top: 30px !important;
+  }
+}
+
+@media (max-width: 480px) {
+  .col-md-5 {
+    display: none !important;
+  }
+
+  .col-md-6 {
+    width: 100% !important;
+    margin-top: 10px !important;
+    margin-left: 0 !important;
+    padding: 0 10px !important;
+  }
+
+  .card-body {
+    padding: 12px !important;
+  }
+
+  .card:not(.card-stats) {
+    display: none !important;
+  }
+
+  .col-md-3 {
+    width: 48% !important;
+    display: inline-block !important;
+    margin: 1% !important;
+    float: none !important;
+  }
+
+  .idle {
+    display: block !important;
+    visibility: visible !important;
+    margin-top: 20px !important;
+    padding: 0 !important;
+  }
+
+  .idle>.row {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    justify-content: space-between !important;
+    margin: 15px 0 0 0 !important;
+    width: 100% !important;
+    clear: both !important;
+  }
+
+  .idle .col-md-3 {
+    width: calc(50% - 10px) !important;
+    min-width: 10px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    display: block !important;
+  }
+
+  .card-stats {
+    margin-bottom: 0 !important;
+    height: auto !important;
+    min-height: 120px !important;
+  }
+
+  .card-stats .card-title {
+    font-size: 1.5rem !important;
+    margin: 5px 0 !important;
+  }
+
+  .card-stats .card-category {
+    font-size: 0.85rem !important;
+    margin: 5px 0 !important;
+  }
+
+  #cameraDiv {
+    position: relative !important;
+    width: 100% !important;
+    margin: 10px auto !important;
+    padding-bottom: 50px !important;
+  }
+
+  #scanner {
+    width: 100% !important;
+    height: 250px !important;
+    margin: 0 auto !important;
+    border: 2px solid #007bff !important;
+    border-radius: 8px !important;
+    overflow: hidden !important;
+    background-color: #000 !important;
+  }
+
+  #scanStatus {
+    margin: 10px 0 !important;
+    text-align: center !important;
+  }
+
+  #cameraPreview {
+    width: 100% !important;
+    height: 250px !important;
+    object-fit: cover !important;
+    border-radius: 8px !important;
+  }
+
+  #cameraContainer {
+    position: relative !important;
+    width: 100% !important;
+    margin: 10px auto !important;
+    padding-bottom: 60px !important;
+  }
+
+  #cameraContainer button.btn-danger {
+    position: absolute !important;
+    bottom: 0 !important;
+    left: 50% !important;
+    transform: translateX(-50%) !important;
+    width: 90% !important;
+    max-width: 200px !important;
+    padding: 12px 20px !important;
+    font-size: 16px !important;
+    margin-top: 15px !important;
+    border-radius: 8px !important;
+    z-index: 10 !important;
+  }
+
+  .text-center.mt-3 {
+    margin-top: 15px !important;
+    margin-bottom: 5px !important;
+  }
+
+  #cameraBtn {
+    width: 90% !important;
+    max-width: 300px !important;
+    padding: 5px 10px !important;
+    font-size: 12px !important;
+    margin: 2px auto !important;
+    display: block !important;
+    border-radius: 8px !important;
+  }
+
+  h2 {
+    font-size: 0.9rem !important;
+    margin: 2px 0 !important;
+  }
+
+  h3 {
+    font-size: 0.8rem !important;
+    margin: 0 !important;
+  }
+
+  input#usn {
+    height: 26px !important;
+    margin: 2px auto !important;
+    width: 70% !important;
+  }
+
+  .idle span.text-info {
+    font-size: 0.9rem !important;
+    margin: 2px 0 !important;
+    display: block;
+  }
+
+  .card-footer {
+    display: flex !important;
+    align-items: center;
+    justify-content: center;
+    padding: 2px 0 !important;
+    margin-top: auto !important;
+  }
+
+  .idle .row {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 6px !important;
+    justify-content: center !important;
+    margin: 1px;
+  }
+
+  .h2 span {
+    font-size: 0.9rem !important;
+  }
+
+  .text-success,
+  .text-warning,
+  .text-primary {
+    font-size: 1rem !important;
+  }
+}
