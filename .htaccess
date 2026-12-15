@@ -3,7 +3,7 @@ Options -Indexes
 
 # Block direct HTTP access to internal folders
 RewriteEngine On
-RewriteRule ^(DB|cli|context|docs|functions|src|tests|vendor|\.git|\.github)(/|$) - [F,L,NC]
+RewriteRule ^(DB|context|docs|tests|vendor|\.git|\.github)(/|$) - [F,L,NC]
 
 # Block sensitive file extensions
 <FilesMatch "\.(sql|md|txt|bak|log|ini|example|yml|yaml|sh|local\.php|json\.lock)$">

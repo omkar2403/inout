@@ -71,6 +71,14 @@ $res = setupStats($conn);
             <h4 class="card-title">Setup - <small class="category">Main Screen</small></h4>
           </div>
           <div class="card-body">
+            <?php
+            $activeNoticeCnt = (int)$conn->query("SELECT COUNT(*) FROM `news` WHERE `status` = 'Yes'")->fetch_row()[0];
+            if ($activeNoticeCnt > 0):
+            ?>
+              <div class="alert alert-info py-2" style="font-size:13px;">
+                <strong>Note:</strong> <?php echo $activeNoticeCnt; ?> active notice(s) exist in <a href="notice.php" style="color:#fff;text-decoration:underline;">Notices</a>. Active notices temporarily replace Clock / New Arrivals / Quotes on the kiosk screen.
+              </div>
+            <?php endif; ?>
             <form action="process/operations/process.php" method="POST" name="updateDash">
               <?php echo csrf_field(); ?>
               <div class="row">
@@ -139,10 +147,20 @@ $res = setupStats($conn);
             <h4 class="card-title">Upload Banner (PNG, max 2MB)</h4>
           </div>
           <div class="card-body">
+            <?php if (is_file(__DIR__ . '/assets/img/banner.png')): ?>
+              <div class="mb-3">
+                <small class="text-muted d-block mb-1">Current Banner Preview:</small>
+                <img src="assets/img/banner.png?t=<?php echo (int)filemtime(__DIR__ . '/assets/img/banner.png'); ?>" alt="Current Banner" style="max-width:100%; height:auto; border-radius:4px; border:1px solid #ddd;">
+              </div>
+            <?php endif; ?>
             <form action="process/operations/process.php" method="POST" enctype="multipart/form-data">
               <?php echo csrf_field(); ?>
-              <div class="form-group">
-                <input type="file" name="banner_file" accept="image/png" class="form-control" required>
+              <div class="mb-3">
+                <label class="btn btn-outline-primary btn-sm mb-0" style="cursor:pointer;">
+                  <i class="material-icons" style="font-size:16px;vertical-align:middle;">folder_open</i> Choose PNG File
+                  <input type="file" name="banner_file" id="bannerFileInput" accept="image/png" required style="display:none;" onchange="document.getElementById('bannerFileName').textContent = this.files[0] ? this.files[0].name : 'No file selected';">
+                </label>
+                <span id="bannerFileName" class="text-muted ml-2" style="font-size:13px;">No file selected</span>
               </div>
               <button type="submit" name="uploadBanner" class="btn btn-info">Upload Banner</button>
             </form>

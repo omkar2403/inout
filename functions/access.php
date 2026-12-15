@@ -26,6 +26,14 @@ if (!is_array($user_access)) {
 }
 
 if (!empty($acc_code) && !in_array($acc_code, $user_access, true)) {
-    header('Location: index.php');
+    $currentPage = basename($_SERVER['SCRIPT_NAME'] ?? '');
+    if ($currentPage !== 'index.php' && in_array('INDEX', $user_access, true)) {
+        header('Location: index.php');
+    } elseif ($currentPage !== 'dash.php' && in_array('U02', $user_access, true)) {
+        header('Location: dash.php');
+    } else {
+        http_response_code(403);
+        header('Location: login.php?msg=1');
+    }
     exit();
 }

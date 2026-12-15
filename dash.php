@@ -9,9 +9,18 @@ require_once __DIR__ . '/functions/general.php';
 require_once __DIR__ . '/process/operations/main.php';
 require_once __DIR__ . '/process/operations/stats.php';
 
-$loc        = $_SESSION['loc'] ?? '';
-$bannerMode = ($_SESSION['banner'] ?? 'false') === 'true';
-$activedash = $_SESSION['activedash'] ?? 'quote';
+$loc = $_SESSION['loc'] ?? '';
+
+// Always load latest setup values so Setup changes take effect immediately
+$liveSetup = setupStats($conn);
+$_SESSION['lib']        = $liveSetup[0];
+$_SESSION['libtime']    = $liveSetup[1];
+$_SESSION['noname']     = $liveSetup[2];
+$_SESSION['banner']     = $liveSetup[3];
+$_SESSION['activedash'] = $liveSetup[4];
+
+$bannerMode = ($liveSetup[3] === 'true');
+$activedash = $liveSetup[4];
 
 $clock        = ($activedash === 'clock');
 $quote        = ($activedash === 'quote');
@@ -23,7 +32,6 @@ if ($data) {
     $new_arrivals = false;
     $quote        = false;
     $clock        = false;
-    $bannerMode   = false;
 } else {
     $news = false;
 }
