@@ -19,12 +19,42 @@ require_once __DIR__ . '/../functions/dbconn.php';
 require_once __DIR__ . '/../functions/general.php';
 require_once __DIR__ . '/../process/operations/scan_service.php';
 
-$card    = $_POST['id'] ?? $_GET['id'] ?? '';
+$rawInput = trim((string)($_POST['id'] ?? $_GET['id'] ?? ''));
+
+// Optional HMAC-signed mobile QR token support: qr:<CARD>.<UNIX_EXP>.<HEX_HMAC_SHA256>
+if (str_starts_with(strtolower($rawInput), 'qr:')) {
+    $secret = getenv('INOUT_QR_SECRET') ?: ($dbConfig['qr_secret'] ?? '');
+    if ($secret === '') {
+        http_response_code(400);
+        echo json_encode(['error' => 'QR signing secret not configured', 'msg' => '3']);
+        exit();
+    }
+    $parts = explode('.', substr($rawInput, 3));
+    if (count($parts) !== 3) {
+        http_response_code(400);
+        echo json_encode(['error' => 'Malformed QR token', 'msg' => '3']);
+        exit();
+    }
+    [$qrCard, $qrExp, $qrSig] = $parts;
+    if (!ctype_digit($qrExp) || (int)$qrExp < time()) {
+        http_response_code(400);
+        echo json_encode(['error' => 'QR token expired', 'msg' => '3']);
+        exit();
+    }
+    $expected = hash_hmac('sha256', $qrCard . '.' . $qrExp, $secret);
+    if (!hash_equals($expected, strtolower($qrSig))) {
+        http_response_code(400);
+        echo json_encode(['error' => 'Invalid QR signature', 'msg' => '3']);
+        exit();
+    }
+    $rawInput = $qrCard;
+}
+
 $loc     = $_SESSION['loc'];
 $locname = $_SESSION['locname'] ?? $loc;
 $libtime = $_SESSION['libtime'] ?? '20:30:00';
 
-$scan = process_barcode_scan($conn, $koha, $card, $loc, $locname, $libtime);
+$scan = process_barcode_scan($conn, $koha, $rawInput, $loc, $locname, $libtime);
 
 // Include updated live stats
 include __DIR__ . '/../process/operations/stats.php';

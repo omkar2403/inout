@@ -78,7 +78,7 @@ while ($r = $rolesRes->fetch_assoc()) {
                                   <i class="material-icons">edit</i>
                                 </a>
                                 <?php if ($uid > 3): ?>
-                                  <form method="POST" action="process/admin/usr_process.php" style="display:inline;" onsubmit="return confirm('Delete this user?');">
+                                  <form method="POST" action="process/admin/usr_process.php" style="display:inline;" data-confirm-title="Delete User?" data-confirm-text="This user account will be removed." data-confirm-btn="Delete">
                                     <?php echo csrf_field(); ?>
                                     <input type="hidden" name="id" value="<?php echo $uid; ?>">
                                     <button type="submit" name="deluser" class="btn btn-danger btn-link" title="Delete">
@@ -169,7 +169,7 @@ while ($r = $rolesRes->fetch_assoc()) {
                                   <i class="material-icons">edit</i>
                                 </a>
                                 <?php if ($rId > 3): ?>
-                                  <form method="POST" action="process/admin/usr_process.php" style="display:inline;" onsubmit="return confirm('Delete this role?');">
+                                  <form method="POST" action="process/admin/usr_process.php" style="display:inline;" data-confirm-title="Delete Role?" data-confirm-text="This role will be removed." data-confirm-btn="Delete">
                                     <?php echo csrf_field(); ?>
                                     <input type="hidden" name="id" value="<?php echo $rId; ?>">
                                     <button type="submit" name="delrole" class="btn btn-danger btn-link" title="Delete">

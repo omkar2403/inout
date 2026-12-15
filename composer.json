@@ -1,0 +1,20 @@
+{
+    "name": "inout/library-gate-register",
+    "description": "Koha-integrated Library In/Out Gate Management System",
+    "type": "project",
+    "license": "CC-BY-NC-4.0",
+    "require": {
+        "php": ">=8.1",
+        "ext-mysqli": "*",
+        "ext-json": "*"
+    },
+    "autoload": {
+        "psr-4": {
+            "InOut\\": "src/"
+        }
+    },
+    "scripts": {
+        "lint": "find . -name '*.php' -not -path '*/assets/*' -not -path '*/vendor/*' -exec php -l {} +",
+        "test": "php tests/run_tests.php"
+    }
+}

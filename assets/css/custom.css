@@ -273,3 +273,67 @@
 	}
 }
 
+/* Phase 2: Kiosk Dark Mode, Health Dot & Cooldown Ring */
+body.kiosk-dark {
+  background-color: #12151c !important;
+  color: #e6e9ef !important;
+}
+body.kiosk-dark .card {
+  background-color: #1b202b !important;
+  color: #e6e9ef !important;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+}
+body.kiosk-dark .card-category,
+body.kiosk-dark .card-footer .stats {
+  color: #aeb6c7 !important;
+}
+body.kiosk-dark .card-title,
+body.kiosk-dark h2,
+body.kiosk-dark h3,
+body.kiosk-dark h4 {
+  color: #f3f5f8 !important;
+}
+body.kiosk-dark #usn {
+  background-color: #252c3a;
+  color: #ffffff;
+  border: 1px solid #3c465c;
+}
+.kiosk-status-dot {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #4caf50;
+  margin-right: 6px;
+  box-shadow: 0 0 8px rgba(76, 175, 80, 0.7);
+  vertical-align: middle;
+}
+.kiosk-status-dot.offline {
+  background: #f44336;
+  box-shadow: 0 0 8px rgba(244, 67, 54, 0.8);
+}
+.cooldown-ring {
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  border: 5px solid #ff9800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24px;
+  font-weight: 700;
+  color: #ff9800;
+  margin-bottom: 10px;
+}
+.filter-chip {
+  border-radius: 20px;
+  margin-right: 6px;
+  padding: 5px 14px;
+  font-size: 12px;
+  text-transform: uppercase;
+}
+.filter-chip.active {
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+}
+
+

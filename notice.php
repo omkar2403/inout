@@ -103,7 +103,7 @@ require_once __DIR__ . '/template/sidebar.php';
                         Active: <?php echo e($row['status']); ?>
                       </button>
                     </form>
-                    <form method="POST" action="process/operations/process.php" style="display:inline;" onsubmit="return confirm('Delete this notice?');">
+                    <form method="POST" action="process/operations/process.php" style="display:inline;" data-confirm-title="Delete Notice?" data-confirm-text="This notice will be permanently removed." data-confirm-btn="Delete">
                       <?php echo csrf_field(); ?>
                       <input type="hidden" name="nid" value="<?php echo (int)$row['id']; ?>">
                       <button type="submit" name="deleteNotice" class="btn btn-sm btn-danger">Delete</button>

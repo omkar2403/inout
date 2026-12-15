@@ -30,13 +30,20 @@ if ($data) {
 
 $img_flag = !empty($e_img);
 
-$onequote = ['content' => 'Reading is to the mind what exercise is to the body.', 'author' => 'Joseph Addison'];
-$quotePath = __DIR__ . '/assets/quotes.json';
-if (is_file($quotePath)) {
-    $quotes = json_decode((string)file_get_contents($quotePath), true);
-    if (is_array($quotes) && count($quotes) > 0) {
-        $onequote = $quotes[random_int(0, count($quotes) - 1)];
+$todayKey = date('Y-m-d');
+if (!empty($_SESSION['daily_quote']) && ($_SESSION['daily_quote_date'] ?? '') === $todayKey) {
+    $onequote = $_SESSION['daily_quote'];
+} else {
+    $onequote = ['content' => 'Reading is to the mind what exercise is to the body.', 'author' => 'Joseph Addison'];
+    $quotePath = __DIR__ . '/assets/quotes.json';
+    if (is_file($quotePath)) {
+        $quotes = json_decode((string)file_get_contents($quotePath), true);
+        if (is_array($quotes) && count($quotes) > 0) {
+            $onequote = $quotes[random_int(0, count($quotes) - 1)];
+        }
     }
+    $_SESSION['daily_quote'] = $onequote;
+    $_SESSION['daily_quote_date'] = $todayKey;
 }
 
 require_once __DIR__ . '/template/header.php';
@@ -128,10 +135,18 @@ require_once __DIR__ . '/template/header.php';
 
       <div class="col-md-6 text-center" style="margin-top: 24px;">
         <div style="display: flex; align-items: center; justify-content: space-between; width: 100%;">
-          <h2 style="flex-grow: 1; text-align: center;">In Out Management System</h2>
-          <a class="nav-link" href="functions/signout.php" style="display: flex; align-items: center; text-decoration: none;" title="Logout">
-            <i class="material-icons">power_settings_new</i>
-          </a>
+          <span title="System Health" style="font-size:12px; white-space:nowrap;">
+            <span id="healthDot" class="kiosk-status-dot"></span><span id="healthText">Online</span>
+          </span>
+          <h2 style="flex-grow: 1; text-align: center; margin: 0 8px;">In Out Management System</h2>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <button type="button" id="darkToggle" class="btn btn-sm btn-round btn-default" title="Toggle Dark Mode" style="padding:6px 10px;">
+              <i class="material-icons" style="font-size:18px;">brightness_4</i>
+            </button>
+            <a class="nav-link" href="functions/signout.php" style="display: flex; align-items: center; text-decoration: none; padding: 6px;" title="Logout">
+              <i class="material-icons">power_settings_new</i>
+            </a>
+          </div>
         </div>
         <h3><?php echo e($_SESSION['locname'] ?? ''); ?></h3>
 
@@ -319,7 +334,7 @@ require_once __DIR__ . '/template/header.php';
       html += '<span class="animated flash text-primary">Your ' + escapeHtml(idLabel) + ' is: ' + escapeHtml(data.usn) + '<br>Entry time is: ' + escapeHtml(data.time) + '</span>';
       playTone(880, 0.14, 'sine');
     } else if (data.msg === '2') {
-      html += '<span class="animated flash text-warning">You just Checked In.<br>Wait for 10 Seconds to Check Out.</span>';
+      html += '<div class="cooldown-ring" id="cdRing">10</div><br><span class="animated flash text-warning">You just Checked In.<br>Wait for 10 Seconds to Check Out.</span>';
       playTone(440, 0.18, 'triangle');
     } else if (data.msg === '3') {
       html += '<span class="animated flash text-danger">Invalid or Expired ' + escapeHtml(idLabel) + '<br>Contact Librarian for more details.</span>';
@@ -328,13 +343,26 @@ require_once __DIR__ . '/template/header.php';
       html += '<span class="animated flash text-success">Your Exit time is: ' + escapeHtml(data.time) + '<br><span class="text-warning">Total Time Duration: ' + escapeHtml(data.duration) + '</span></span>';
       playTone(660, 0.14, 'sine');
     } else if (data.msg === '5') {
-      html += '<span class="animated flash text-info">You just Checked Out.<br>Wait for 10 Seconds to Check In.</span>';
+      html += '<div class="cooldown-ring" id="cdRing">10</div><br><span class="animated flash text-info">You just Checked Out.<br>Wait for 10 Seconds to Check In.</span>';
       playTone(440, 0.18, 'triangle');
     }
     html += '</div>';
 
     idleArea.style.display = 'none';
     resultArea.innerHTML = html;
+
+    var ringEl = document.getElementById('cdRing');
+    if (ringEl) {
+      var secsLeft = 10;
+      var cdTimer = setInterval(function() {
+        secsLeft--;
+        if (secsLeft <= 0 || !document.getElementById('cdRing')) {
+          clearInterval(cdTimer);
+          return;
+        }
+        ringEl.textContent = String(secsLeft);
+      }, 1000);
+    }
 
     if (data.stats) {
       document.getElementById('statMale').textContent = data.stats.male;
@@ -346,6 +374,27 @@ require_once __DIR__ . '/template/header.php';
     scheduleReset();
   }
 
+  var QUEUE_KEY = 'inoutOfflineQueue';
+  function getQueue() {
+    try { return JSON.parse(localStorage.getItem(QUEUE_KEY) || '[]'); } catch (e) { return []; }
+  }
+  function saveQueue(q) {
+    try { localStorage.setItem(QUEUE_KEY, JSON.stringify(q)); } catch (e) {}
+  }
+  function flushOfflineQueue() {
+    var q = getQueue();
+    if (!q.length) return;
+    var next = q[0];
+    fetch('api/scan.php?id=' + encodeURIComponent(next.card), { credentials: 'same-origin' })
+      .then(function(r) { return r.json(); })
+      .then(function() {
+        q.shift();
+        saveQueue(q);
+        if (q.length) flushOfflineQueue();
+      })
+      .catch(function() {});
+  }
+
   formEl.addEventListener('submit', function(e) {
     e.preventDefault();
     var card = inputEl.value.trim();
@@ -355,12 +404,62 @@ require_once __DIR__ . '/template/header.php';
       .then(function(r) { return r.json(); })
       .then(renderScan)
       .catch(function() {
-        window.location.href = 'dash.php?id=' + encodeURIComponent(card);
+        var q = getQueue();
+        q.push({ card: card, ts: Date.now() });
+        saveQueue(q);
+        idleArea.style.display = 'none';
+        resultArea.innerHTML = '<div class="alert alert-warning"><h4>Queued Offline (' + q.length + ' pending)</h4><p>' + escapeHtml(card) + ' will sync automatically when online.</p></div>';
+        scheduleReset();
       });
   });
 
+  window.addEventListener('online', flushOfflineQueue);
+  setInterval(flushOfflineQueue, 30000);
+
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js').catch(function() {});
+  }
+
   document.addEventListener('click', function() { inputEl.focus(); });
   inputEl.focus();
+
+  // Dark mode persistence
+  var darkToggle = document.getElementById('darkToggle');
+  if (localStorage.getItem('kioskDark') === '1') {
+    document.body.classList.add('kiosk-dark');
+  }
+  if (darkToggle) {
+    darkToggle.addEventListener('click', function(ev) {
+      ev.stopPropagation();
+      document.body.classList.toggle('kiosk-dark');
+      localStorage.setItem('kioskDark', document.body.classList.contains('kiosk-dark') ? '1' : '0');
+      inputEl.focus();
+    });
+  }
+
+  // Live DB health check every 60s
+  function checkHealth() {
+    var dot = document.getElementById('healthDot');
+    var txt = document.getElementById('healthText');
+    if (!dot || !txt) return;
+    fetch('api/health.php', { credentials: 'same-origin' })
+      .then(function(r) { return r.json(); })
+      .then(function(res) {
+        if (res && res.ok) {
+          dot.classList.remove('offline');
+          txt.textContent = 'Online';
+        } else {
+          dot.classList.add('offline');
+          txt.textContent = 'DB Issue';
+        }
+      })
+      .catch(function() {
+        dot.classList.add('offline');
+        txt.textContent = 'Offline';
+      });
+  }
+  checkHealth();
+  setInterval(checkHealth, 60000);
 
   <?php if ($msg !== null): ?>
     scheduleReset();

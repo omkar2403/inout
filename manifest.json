@@ -1,0 +1,15 @@
+{
+  "name": "In Out Management System",
+  "short_name": "InOut Kiosk",
+  "start_url": "dash.php",
+  "display": "standalone",
+  "background_color": "#12151c",
+  "theme_color": "#e91e63",
+  "icons": [
+    {
+      "src": "assets/img/placeholder.png",
+      "sizes": "250x250",
+      "type": "image/png"
+    }
+  ]
+}

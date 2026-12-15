@@ -87,11 +87,10 @@ if (isset($_POST['addRole'])) {
     $accCode = implode(';', $codes) . ';';
     $rname   = trim($_POST['role'] ?? '');
     $rdesc   = trim($_POST['r_desc'] ?? '');
-    $id      = getsl($conn, 'id', 'roles');
 
     try {
-        $stmt = $conn->prepare("INSERT INTO `roles` (`id`, `rname`, `rdesc`, `acc_code`) VALUES (?, ?, ?, ?)");
-        $stmt->bind_param("isss", $id, $rname, $rdesc, $accCode);
+        $stmt = $conn->prepare("INSERT INTO `roles` (`rname`, `rdesc`, `acc_code`) VALUES (?, ?, ?)");
+        $stmt->bind_param("sss", $rname, $rdesc, $accCode);
         $stmt->execute();
         logEvent($conn, $actorRole, $actorId, "Role Added: $rname");
         header('Location: ../../user_mgnt.php?msg=2');
@@ -147,7 +146,6 @@ if (isset($_POST['editRole'])) {
 }
 
 if (isset($_POST['addUser'])) {
-    $id       = getsl($conn, 'id', 'users');
     $username = trim($_POST['username'] ?? '');
     $fname    = trim($_POST['fname'] ?? '');
     $password = $_POST['password'] ?? '';
@@ -157,8 +155,8 @@ if (isset($_POST['addUser'])) {
     $active   = 1;
 
     try {
-        $stmt = $conn->prepare("INSERT INTO `users` (`id`, `username`, `fname`, `pass`, `role`, `active`, `llogin`) VALUES (?, ?, ?, ?, ?, ?, ?)");
-        $stmt->bind_param("isssiis", $id, $username, $fname, $passHash, $role, $active, $date);
+        $stmt = $conn->prepare("INSERT INTO `users` (`username`, `fname`, `pass`, `role`, `active`, `llogin`) VALUES (?, ?, ?, ?, ?, ?)");
+        $stmt->bind_param("sssiis", $username, $fname, $passHash, $role, $active, $date);
         $stmt->execute();
         logEvent($conn, $actorRole, $actorId, "User Added: $username");
         header('Location: ../../user_mgnt.php?msg=5');

@@ -105,8 +105,10 @@ function logthis(mysqli $conn, int $id, string $date, string $time, string $user
 }
 
 function logEvent(mysqli $conn, string $usertype, string|int $userid, string $action): bool {
-    $id = getsl($conn, 'id', 'log');
     $date = date('Y-m-d');
     $time = date('H:i:s');
-    return logthis($conn, $id, $date, $time, $usertype, $userid, $action);
+    $useridStr = (string)$userid;
+    $stmt = $conn->prepare("INSERT INTO `log` (`date`, `time`, `usertype`, `userid`, `action`) VALUES (?, ?, ?, ?, ?)");
+    $stmt->bind_param("sssss", $date, $time, $usertype, $useridStr, $action);
+    return $stmt->execute();
 }

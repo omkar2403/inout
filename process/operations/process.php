@@ -40,7 +40,7 @@ function upsertSetup(mysqli $conn, string $var, string $value): void {
 }
 
 // Setup actions (require S01)
-if (isset($_POST['updateDash']) || isset($_POST['basic']) || isset($_POST['location']) || isset($_POST['uploadBanner'])) {
+if (isset($_POST['updateDash']) || isset($_POST['basic']) || isset($_POST['location']) || isset($_POST['updateCapacity']) || isset($_POST['uploadBanner'])) {
     if (!in_array('S01', $userAccess, true)) {
         http_response_code(403);
         header('Location: ../../index.php');
@@ -92,13 +92,23 @@ if (isset($_POST['location'])) {
         $chk->bind_param("s", $loc);
         $chk->execute();
         if ((int)$chk->get_result()->fetch_row()[0] === 0) {
-            $sl = getsl($conn, 'id', 'loc');
-            $stmt = $conn->prepare("INSERT INTO `loc` (`id`, `loc`) VALUES (?, ?)");
-            $stmt->bind_param("is", $sl, $loc);
+            $stmt = $conn->prepare("INSERT INTO `loc` (`loc`) VALUES (?)");
+            $stmt->bind_param("s", $loc);
             $stmt->execute();
             logEvent($conn, $actorRole, $actorId, "Location Added: $loc");
         }
     }
+    header('Location: ../../setup.php?msg=2');
+    exit();
+}
+
+if (isset($_POST['updateCapacity'])) {
+    $locId = (int)($_POST['loc_id'] ?? 0);
+    $cap   = max(1, (int)($_POST['max_capacity'] ?? 100));
+    $upd = $conn->prepare("UPDATE `loc` SET `max_capacity` = ? WHERE `id` = ?");
+    $upd->bind_param("ii", $cap, $locId);
+    $upd->execute();
+    logEvent($conn, $actorRole, $actorId, "Updated Location #$locId Capacity -> $cap");
     header('Location: ../../setup.php?msg=2');
     exit();
 }
@@ -110,6 +120,33 @@ if (isset($_POST['uploadBanner'])) {
         $size  = (int)$_FILES['banner_file']['size'];
         if ($mime === 'image/png' && $size > 0 && $size <= 2 * 1024 * 1024) {
             $target = __DIR__ . '/../../assets/img/banner.png';
+            if (function_exists('imagecreatefrompng')) {
+                $src = @imagecreatefrompng($_FILES['banner_file']['tmp_name']);
+                if ($src !== false) {
+                    $w = imagesx($src);
+                    $h = imagesy($src);
+                    $maxW = 890;
+                    $maxH = 150;
+                    if ($w > $maxW || $h > $maxH) {
+                        $scale = min($maxW / $w, $maxH / $h);
+                        $newW = max(1, (int)round($w * $scale));
+                        $newH = max(1, (int)round($h * $scale));
+                        $dst = imagecreatetruecolor($newW, $newH);
+                        imagealphablending($dst, false);
+                        imagesavealpha($dst, true);
+                        imagecopyresampled($dst, $src, 0, 0, 0, 0, $newW, $newH, $w, $h);
+                        imagepng($dst, $target, 6);
+                        imagedestroy($dst);
+                    } else {
+                        imagesavealpha($src, true);
+                        imagepng($src, $target, 6);
+                    }
+                    imagedestroy($src);
+                    logEvent($conn, $actorRole, $actorId, 'Uploaded & Optimized Banner Image');
+                    header('Location: ../../setup.php?msg=3');
+                    exit();
+                }
+            }
             move_uploaded_file($_FILES['banner_file']['tmp_name'], $target);
             logEvent($conn, $actorRole, $actorId, 'Uploaded Banner Image');
             header('Location: ../../setup.php?msg=3');
@@ -139,10 +176,9 @@ if (isset($_POST['addnews'])) {
     $upd->bind_param("s", $loc);
     $upd->execute();
 
-    $id = getsl($conn, 'id', 'news');
     $status = 'Yes';
-    $ins = $conn->prepare("INSERT INTO `news` (`id`, `edate`, `nhead`, `nbody`, `nfoot`, `status`, `loc`) VALUES (?, ?, ?, ?, ?, ?, ?)");
-    $ins->bind_param("issssss", $id, $edate, $nhead, $nbody, $nfoot, $status, $loc);
+    $ins = $conn->prepare("INSERT INTO `news` (`edate`, `nhead`, `nbody`, `nfoot`, `status`, `loc`) VALUES (?, ?, ?, ?, ?, ?)");
+    $ins->bind_param("ssssss", $edate, $nhead, $nbody, $nfoot, $status, $loc);
     $ins->execute();
 
     logEvent($conn, $actorRole, $actorId, "Notice Added ($loc): $nhead");
@@ -198,7 +234,27 @@ if (isset($_POST['manualCheckout'])) {
     if (!in_array($returnTo, ['today.php', 'index.php', 'register.php'], true)) {
         $returnTo = 'today.php';
     }
-    header("Location: ../../$returnTo?msg=checkout");
+    header("Location: ../../$returnTo?msg=checkout&sl=$sl");
+    exit();
+}
+
+if (isset($_POST['undoCheckout'])) {
+    if (!in_array('U02', $userAccess, true) && !in_array('R01', $userAccess, true)) {
+        http_response_code(403);
+        header('Location: ../../index.php');
+        exit();
+    }
+    $sl = (int)($_POST['sl'] ?? 0);
+    $libtime = $_SESSION['libtime'] ?? '20:30:00';
+    $upd = $conn->prepare("UPDATE `inout` SET `exit` = ?, `status` = 'IN' WHERE `sl` = ? AND `status` = 'OUT'");
+    $upd->bind_param("si", $libtime, $sl);
+    $upd->execute();
+    logEvent($conn, $actorRole, $actorId, "Undo Checkout: Entry #$sl");
+    $returnTo = $_POST['return_to'] ?? 'today.php';
+    if (!in_array($returnTo, ['today.php', 'index.php', 'register.php'], true)) {
+        $returnTo = 'today.php';
+    }
+    header("Location: ../../$returnTo?msg=undocheckout");
     exit();
 }
 

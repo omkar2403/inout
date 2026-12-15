@@ -152,15 +152,33 @@ $res = setupStats($conn);
         <div class="card">
           <div class="card-header card-header-icon card-header-success">
             <div class="card-icon"><i class="material-icons">map</i></div>
-            <h4 class="card-title">Locations - <small class="category">In Out System</small></h4>
+            <h4 class="card-title">Locations &amp; Capacity</h4>
           </div>
           <div class="card-body">
-            <?php
-            $locRes = $conn->query("SELECT `loc` FROM `loc` ORDER BY `loc` ASC");
-            while ($locRow = $locRes->fetch_assoc()) {
-                echo "<h4>" . e($locRow['loc']) . "</h4>";
-            }
-            ?>
+            <table class="table table-sm">
+              <thead><tr><th>Location</th><th>Max Capacity</th><th>Save</th></tr></thead>
+              <tbody>
+                <?php
+                $locRes = $conn->query("SELECT `id`, `loc`, COALESCE(`max_capacity`, 100) AS cap FROM `loc` ORDER BY `loc` ASC");
+                while ($locRow = $locRes->fetch_assoc()):
+                ?>
+                  <tr>
+                    <td><?php echo e($locRow['loc']); ?></td>
+                    <td>
+                      <form action="process/operations/process.php" method="POST" class="form-inline" style="gap:6px;">
+                        <?php echo csrf_field(); ?>
+                        <input type="hidden" name="loc_id" value="<?php echo (int)$locRow['id']; ?>">
+                        <input type="number" min="1" name="max_capacity" value="<?php echo (int)$locRow['cap']; ?>" class="form-control form-control-sm" style="width:85px;">
+                    </td>
+                    <td>
+                        <button type="submit" name="updateCapacity" class="btn btn-sm btn-success">Update</button>
+                      </form>
+                    </td>
+                  </tr>
+                <?php endwhile; ?>
+              </tbody>
+            </table>
+            <small class="text-muted">Public JSON feed: <a href="api/occupancy.php" target="_blank">api/occupancy.php</a></small>
           </div>
         </div>
       </div>

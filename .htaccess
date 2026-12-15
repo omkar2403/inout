@@ -1,0 +1,21 @@
+# Deny directory listings
+Options -Indexes
+
+# Block direct HTTP access to internal folders
+RewriteEngine On
+RewriteRule ^(DB|cli|context|docs|functions|src|tests|vendor|\.git|\.github)(/|$) - [F,L,NC]
+
+# Block sensitive file extensions
+<FilesMatch "\.(sql|md|txt|bak|log|ini|example|yml|yaml|sh|local\.php|json\.lock)$">
+    Require all denied
+</FilesMatch>
+<Files "composer.json">
+    Require all denied
+</Files>
+
+# Basic security headers
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "SAMEORIGIN"
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+</IfModule>

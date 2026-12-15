@@ -151,6 +151,60 @@ require_once __DIR__ . '/template/sidebar.php';
         </div>
       </div>
     </div>
+
+    <div class="row">
+      <div class="col-md-4">
+        <div class="card">
+          <div class="card-header card-header-icon card-header-info">
+            <div class="card-icon"><i class="material-icons">pie_chart</i></div>
+            <h4 class="card-title">Category &amp; Branch Summary</h4>
+          </div>
+          <div class="card-body">
+            <form action="report.php" method="POST">
+              <?php echo csrf_field(); ?>
+              <div class="form-group"><input type="text" class="form-control datepicker" placeholder="Date From" name="fdate" required></div>
+              <div class="form-group"><input type="text" class="form-control datepicker" placeholder="Date To" name="tdate" required></div>
+              <input type="submit" value="Generate" name="catBranchRep" class="btn btn-info">
+            </form>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-md-4">
+        <div class="card">
+          <div class="card-header card-header-icon card-header-success">
+            <div class="card-icon"><i class="material-icons">grid_on</i></div>
+            <h4 class="card-title">Peak Hours Heatmap</h4>
+          </div>
+          <div class="card-body">
+            <form action="report.php" method="POST">
+              <?php echo csrf_field(); ?>
+              <div class="form-group"><input type="text" class="form-control datepicker" placeholder="Date From" name="fdate" required></div>
+              <div class="form-group"><input type="text" class="form-control datepicker" placeholder="Date To" name="tdate" required></div>
+              <input type="submit" value="Generate" name="heatmapRep" class="btn btn-success">
+            </form>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-md-4">
+        <div class="card">
+          <div class="card-header card-header-icon card-header-warning">
+            <div class="card-icon"><i class="material-icons">schedule</i></div>
+            <h4 class="card-title">Overstay Report</h4>
+          </div>
+          <div class="card-body">
+            <form action="report.php" method="POST">
+              <?php echo csrf_field(); ?>
+              <div class="form-group"><input type="text" class="form-control datepicker" placeholder="Date From" name="fdate" required></div>
+              <div class="form-group"><input type="text" class="form-control datepicker" placeholder="Date To" name="tdate" required></div>
+              <div class="form-group"><input type="number" min="1" max="24" class="form-control" name="min_hours" value="4" placeholder="Min Hours"></div>
+              <input type="submit" value="Generate" name="overstayRep" class="btn btn-warning">
+            </form>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 </div>
 <!-- MAIN CONTENT ENDS -->

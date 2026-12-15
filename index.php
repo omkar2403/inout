@@ -90,16 +90,21 @@ $inRes = $inStmt->get_result();
 <div class="content" style="min-height: calc(100vh - 160px);">
   <div class="container-fluid">
     <div class="row">
-      <div class="col-md-12 d-flex justify-content-between align-items-center mb-3">
+      <div class="col-md-12 d-flex flex-wrap justify-content-between align-items-center mb-3">
         <h4 class="m-0">Welcome, <?php echo e($_SESSION['user_name'] ?? ''); ?> <small class="text-muted">(<?php echo e($loc); ?>)</small></h4>
-        <?php if (in_array('R01', $user_access, true)): ?>
-          <form method="POST" action="process/operations/process.php" onsubmit="return confirm('Close all overdue open IN sessions?');">
-            <?php echo csrf_field(); ?>
-            <button type="submit" name="autoCheckoutAll" class="btn btn-sm btn-warning">
-              <i class="material-icons">logout</i> Run Auto-Checkout
-            </button>
-          </form>
-        <?php endif; ?>
+        <div class="d-flex align-items-center" style="gap:8px;">
+          <a href="muster.php" target="_blank" class="btn btn-sm btn-info">
+            <i class="material-icons">print</i> Muster List
+          </a>
+          <?php if (in_array('R01', $user_access, true)): ?>
+            <form method="POST" action="process/operations/process.php" data-confirm-title="Run Auto-Checkout?" data-confirm-text="This will close all overdue open IN sessions." data-confirm-btn="Run Auto-Checkout" style="display:inline;">
+              <?php echo csrf_field(); ?>
+              <button type="submit" name="autoCheckoutAll" class="btn btn-sm btn-warning">
+                <i class="material-icons">logout</i> Run Auto-Checkout
+              </button>
+            </form>
+          <?php endif; ?>
+        </div>
       </div>
     </div>
 
@@ -239,7 +244,20 @@ if (isset($_GET['msg']) && isset($_SESSION['user_name'])) {
         $cnt = (int)($_GET['count'] ?? 0);
         echo "<script>showNotification('top','right','Auto-checkout closed {$cnt} session(s).', 'success');</script>";
     } elseif ($msg === 'checkout') {
+        $slUndo = (int)($_GET['sl'] ?? 0);
         echo "<script>showNotification('top','right','Patron checked out successfully.', 'success');</script>";
+        if ($slUndo > 0) {
+            echo '<div class="alert alert-warning d-flex justify-content-between align-items-center" style="position:fixed;bottom:20px;right:20px;z-index:9999;min-width:260px;">'
+                . '<span>Entry #' . $slUndo . ' checked out.</span>'
+                . '<form method="POST" action="process/operations/process.php" style="margin:0 0 0 12px;">'
+                . csrf_field()
+                . '<input type="hidden" name="sl" value="' . $slUndo . '">'
+                . '<input type="hidden" name="return_to" value="index.php">'
+                . '<button type="submit" name="undoCheckout" class="btn btn-sm btn-dark">Undo</button>'
+                . '</form></div>';
+        }
+    } elseif ($msg === 'undocheckout') {
+        echo "<script>showNotification('top','right','Check-out undone. Patron is back IN.', 'info');</script>";
     }
 }
 require_once __DIR__ . '/template/footer.php';
