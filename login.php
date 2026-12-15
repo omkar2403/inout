@@ -1,10 +1,9 @@
 <?php
-include './functions/dbconn.php';
+session_start();
+require_once __DIR__ . '/functions/dbconn.php';
+require_once __DIR__ . '/functions/csrf.php';
+require_once __DIR__ . '/functions/general.php';
 
-// Set timezone
-date_default_timezone_set("Asia/Kolkata");
-
-// Sanitize GET parameters
 $msg = $_GET['msg'] ?? null;
 ?>
 <!DOCTYPE html>
@@ -14,13 +13,13 @@ $msg = $_GET['msg'] ?? null;
     <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1">
     <title>Login</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0, shrink-to-fit=no">
-    
+
     <link href="assets/css/material-icons.css" rel="stylesheet">
     <link href="assets/css/material-dashboard.min.css" rel="stylesheet">
     <link href="assets/css/custom.css" rel="stylesheet">
     <link href="assets/css/font-awesome.min.css" rel="stylesheet">
     <link rel="stylesheet" type="text/css" href="assets/css/bootstrap-select.min.css">
-    
+
     <script src="assets/js/core/jquery.min.js" type="text/javascript"></script>
     <script src="assets/js/custom.js" type="text/javascript"></script>
     <script src="assets/js/plugins/bootstrap-notify.js"></script>
@@ -32,6 +31,7 @@ $msg = $_GET['msg'] ?? null;
         <div class="container">
             <div class="col-lg-4 col-md-6 col-sm-6 ml-auto mr-auto">
                 <form class="form" method="POST" action="login_verify.php">
+                    <?php echo csrf_field(); ?>
                     <div class="card card-login">
                         <div class="card-header card-header-rose text-center">
                             <h3 class="card-title">Login</h3>
@@ -40,8 +40,8 @@ $msg = $_GET['msg'] ?? null;
                             </div>
                         </div>
                         <div class="card-body">
-                            <p class="card-description text-center">Or Be Classical</p>
-                            
+                            <p class="card-description text-center">In Out Management System</p>
+
                             <span class="bmd-form-group">
                                 <div class="input-group">
                                     <div class="input-group-prepend">
@@ -52,7 +52,7 @@ $msg = $_GET['msg'] ?? null;
                                     <input type="text" name="name" class="form-control" autofocus required placeholder="Username">
                                 </div>
                             </span>
-                            
+
                             <span class="bmd-form-group">
                                 <div class="input-group">
                                     <div class="input-group-prepend">
@@ -63,7 +63,7 @@ $msg = $_GET['msg'] ?? null;
                                     <input type="password" name="pass" class="form-control" required placeholder="Password">
                                 </div>
                             </span>
-                            
+
                             <span class="bmd-form-group">
                                 <div class="input-group">
                                     <div class="input-group-prepend">
@@ -73,18 +73,10 @@ $msg = $_GET['msg'] ?? null;
                                     </div>
                                     <select name="loc" required class="selectpicker" data-style="select-with-transition" title="Select Location">
                                         <?php
-                                        if ($conn) {
-                                            $query = "SELECT * FROM loc";
-                                            $res = mysqli_query($conn, $query);
-                                            if ($res) {
-                                                while ($row = mysqli_fetch_array($res)) {
-                                                    echo "<option>" . htmlspecialchars($row[1]) . "</option>";
-                                                }
-                                            } else {
-                                                die("Invalid Query: " . mysqli_error($conn));
-                                            }
-                                        } else {
-                                            die("Database Connection Failed");
+                                        $res = $conn->query("SELECT `loc` FROM `loc` ORDER BY `loc` ASC");
+                                        while ($row = $res->fetch_row()) {
+                                            $locVal = e($row[0]);
+                                            echo "<option value=\"{$locVal}\">{$locVal}</option>";
                                         }
                                         ?>
                                         <option value="Master">Master</option>
@@ -97,12 +89,9 @@ $msg = $_GET['msg'] ?? null;
                         </div>
                     </div>
                 </form>
-                <form>
-                    <script src="https://checkout.razorpay.com/v1/payment-button.js" data-payment_button_id="pl_GffqOJ4TsFX8hN" async></script>
-                </form>
             </div>
         </div>
-        
+
         <footer class="footer">
             <div class="container">
                 <nav class="float-left footer-menu">
@@ -120,7 +109,6 @@ $msg = $_GET['msg'] ?? null;
     </div>
 </div>
 
-<!-- Core JS Files -->
 <script src="assets/js/core/popper.min.js" type="text/javascript"></script>
 <script src="assets/js/core/bootstrap-material-design.min.js" type="text/javascript"></script>
 <script src="assets/js/plugins/perfect-scrollbar.jquery.min.js"></script>
@@ -128,11 +116,10 @@ $msg = $_GET['msg'] ?? null;
 <script src="assets/js/material-dashboard.min.js?v=2.0.2" type="text/javascript"></script>
 
 <?php
-// Show notification messages
 if ($msg === '1') {
     echo "<script type='text/javascript'>showNotification('top','right','Wrong Username/Password.', 'danger');</script>";
 } elseif ($msg === '2') {
-    echo "<script type='text/javascript'>showNotification('top','right','Successfully Logout.', 'info');</script>";
+    echo "<script type='text/javascript'>showNotification('top','right','Successfully Logged Out.', 'info');</script>";
 } elseif ($msg === '3') {
     echo "<script type='text/javascript'>showNotification('top','right','User Deactivated. Contact Administrator.', 'warning');</script>";
 }

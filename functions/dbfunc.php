@@ -1,149 +1,112 @@
 <?php
-	function getroles($conn){
-		$sql = "SELECT * FROM roles";
-		$result = mysqli_query($conn, $sql);
-		if(!$result){
-			echo "Can't retrieve data " . mysqli_error($conn);
-			exit;
-		}
-		return $result;
-	}
-	
-	function getspecificrole($conn, $id){
-		$sql = "SELECT * FROM roles where id=$id";
-		$result = mysqli_query($conn, $sql);
-		if(!$result){
-			echo "Can't retrieve data " . mysqli_error($conn);
-			exit;
-		}
-		return $result;
-	}
+function getroles(mysqli $conn): mysqli_result {
+    $stmt = $conn->prepare("SELECT * FROM `roles` ORDER BY `id` ASC");
+    $stmt->execute();
+    return $stmt->get_result();
+}
 
-	function getusers($conn){
-		$sql = "SELECT * FROM users";
-		$result = mysqli_query($conn, $sql);
-		if(!$result){
-			echo "Can't retrieve data " . mysqli_error($conn);
-			exit;
-		}
-		return $result;
-	}
+function getspecificrole(mysqli $conn, int $id): mysqli_result {
+    $stmt = $conn->prepare("SELECT * FROM `roles` WHERE `id` = ?");
+    $stmt->bind_param("i", $id);
+    $stmt->execute();
+    return $stmt->get_result();
+}
 
-	function getspecificuser($conn, $id){
-		$sql = "SELECT * FROM users where id=$id";
-		$result = mysqli_query($conn, $sql);
-		if(!$result){
-			echo "Can't retrieve data " . mysqli_error($conn);
-			exit;
-		}
-		return $result;
-	}
+function getusers(mysqli $conn): mysqli_result {
+    $stmt = $conn->prepare("SELECT * FROM `users` ORDER BY `id` ASC");
+    $stmt->execute();
+    return $stmt->get_result();
+}
 
-	function getData($conn, $table){
-		$sql = "SELECT * FROM $table";
-		$result = mysqli_query($conn, $sql);
-		if(!$result){
-			echo "Can't retrieve data " . mysqli_error($conn);
-			exit;
-		}
-		return $result;
-	}
+function getspecificuser(mysqli $conn, int $id): mysqli_result {
+    $stmt = $conn->prepare("SELECT * FROM `users` WHERE `id` = ?");
+    $stmt->bind_param("i", $id);
+    $stmt->execute();
+    return $stmt->get_result();
+}
 
-	function getDataById($conn, $table, $id){
-		$sql = "SELECT * FROM $table where id=$id";
-		$result = mysqli_query($conn, $sql);
-		if(!$result){
-			echo "Can't retrieve data " . mysqli_error($conn);
-			exit;
-		}
-		return $result;
-	}
-
-	function getQueue($conn){
-		$query = "SELECT count(_id) FROM reg WHERE status='queue' AND session='{$_SESSION['t']}'";
-    $result = mysqli_query($conn, $query);
-    if ($result) {
-      $row = mysqli_fetch_row($result);
-      return $row[0];
+function getData(mysqli $conn, string $table): mysqli_result {
+    $allowedTables = ['inout', 'loc', 'log', 'news', 'roles', 'setup', 'users'];
+    if (!in_array($table, $allowedTables, true)) {
+        throw new InvalidArgumentException("Invalid table name: " . $table);
     }
-	}
-
-	function getTablet($conn){
-		$query = "SELECT tabletname FROM tablet ORDER BY tabletname";
-		$result = mysqli_query($conn, $query);
-		return $result;
-	}
-
-	function getDataBySpesificId($conn, $table, $var, $var2){
-		$sql = "SELECT * FROM $table where $var = $var2";
-		$result = mysqli_query($conn, $sql);
-		if(!$result){
-			echo "Can't retrieve data " . mysqli_error($conn);
-			exit;
-		}
-		return $result;
-	}
-
-	function setupStats($conn){
-	  $query = "SELECT value FROM `setup` where var='cname'";
-	  $result = mysqli_query($conn, $query) or die("Invalid query: " . mysqli_error());
-	  $cc = mysqli_fetch_row($result);
-	  $query = "SELECT value FROM `setup` where var='libtime'";
-	  $result = mysqli_query($conn, $query) or die("Invalid query: " . mysqli_error());
-	  $libtime = mysqli_fetch_row($result);
-	  $query = "SELECT value FROM `setup` where var='noname'";
-	  $result = mysqli_query($conn, $query) or die("Invalid query: " . mysqli_error());
-	  $noname = mysqli_fetch_row($result);
-	  $query = "SELECT value FROM `setup` where var='banner'";
-	  $result = mysqli_query($conn, $query) or die("Invalid query: " . mysqli_error());
-	  $banner = mysqli_fetch_row($result);
-	  $query = "SELECT value FROM `setup` where var='activedash'";
-	  $result = mysqli_query($conn, $query) or die("Invalid query: " . mysqli_error());
-	  $activedash = mysqli_fetch_row($result);
-
-	  return $res = array($cc[0], $libtime[0], $noname[0], $banner[0], $activedash[0]);
-	}
-
-	function getNews($conn){
-		$sql = "SELECT * FROM news ORDER BY id DESC LIMIT 5";
-		$result = mysqli_query($conn, $sql);
-		if(!$result){
-			echo "Can't retrieve data " . mysqli_error($conn);
-			exit;
-		}
-		return $result;
-	}
-
-	function checknews($conn, $loc){
-		$sql = "SELECT * From news WHERE loc = '".$loc."' AND status = 'Yes' ORDER BY id DESC";
-		$result = mysqli_query($conn, $sql);
-		if(!$result){
-			echo "Can't retrieve data " . mysqli_error($conn);
-			exit;
-		}
-		$result = mysqli_fetch_array($result);
-		return $result;
-	}
-
-	 function getBackupData($conn, $table){
-    $sql = "SELECT * FROM $table ORDER BY id DESC LIMIT 10";
-    $result = mysqli_query($conn, $sql);
-    if(!$result){
-      echo "Can't retrieve data " . mysqli_error($conn);
-      exit;
-    }
+    $result = $conn->query("SELECT * FROM `$table`");
     return $result;
-  }
+}
 
-  function logthis($conn, $id, $date, $time, $usertype, $userid, $action){
-    $sql = "INSERT INTO `log` (`id`, `date`, `time`, `usertype`, `userid`, `action`) VALUES ('".$id."', '".$date."', '".$time."', '".$usertype."', '".$userid."', '".$action."')";
-    $result = mysqli_query($conn, $sql);
-    if(!$result){
-      echo "Can't retrieve data " . mysqli_error($conn);
-      exit;
+function getDataById(mysqli $conn, string $table, int $id): mysqli_result {
+    $allowedTables = ['loc', 'log', 'news', 'roles', 'users'];
+    if (!in_array($table, $allowedTables, true)) {
+        throw new InvalidArgumentException("Invalid table name: " . $table);
     }
-    return $result;
-  }
+    $stmt = $conn->prepare("SELECT * FROM `$table` WHERE `id` = ?");
+    $stmt->bind_param("i", $id);
+    $stmt->execute();
+    return $stmt->get_result();
+}
 
+function setupStats(mysqli $conn): array {
+    $map = [
+        'cname'       => 'College Name here',
+        'libtime'     => '20:30:00',
+        'noname'      => 'USN',
+        'banner'      => 'false',
+        'activedash'  => 'quote',
+        'sessiontime' => '7200',
+        'cooldown'    => '10',
+    ];
+    $result = $conn->query("SELECT `var`, `value` FROM `setup`");
+    while ($row = $result->fetch_assoc()) {
+        $map[$row['var']] = $row['value'];
+    }
+    return [
+        $map['cname'],
+        $map['libtime'],
+        $map['noname'],
+        $map['banner'],
+        $map['activedash'],
+        $map['sessiontime'],
+        $map['cooldown'],
+    ];
+}
 
-?>
+function getNews(mysqli $conn, int $limit = 20): mysqli_result {
+    $stmt = $conn->prepare("SELECT * FROM `news` ORDER BY `id` DESC LIMIT ?");
+    $stmt->bind_param("i", $limit);
+    $stmt->execute();
+    return $stmt->get_result();
+}
+
+function checknews(mysqli $conn, string $loc): ?array {
+    $stmt = $conn->prepare("SELECT * FROM `news` WHERE (`loc` = ? OR `loc` = 'ALL') AND `status` = 'Yes' ORDER BY `id` DESC LIMIT 1");
+    $stmt->bind_param("s", $loc);
+    $stmt->execute();
+    $res = $stmt->get_result();
+    $row = $res->fetch_assoc();
+    return $row ?: null;
+}
+
+function getBackupData(mysqli $conn, string $table = 'log', int $limit = 10): mysqli_result {
+    if ($table !== 'log') {
+        throw new InvalidArgumentException("Invalid backup log table.");
+    }
+    $action = 'Database Backup Done';
+    $stmt = $conn->prepare("SELECT * FROM `log` WHERE `action` = ? ORDER BY `id` DESC LIMIT ?");
+    $stmt->bind_param("si", $action, $limit);
+    $stmt->execute();
+    return $stmt->get_result();
+}
+
+function logthis(mysqli $conn, int $id, string $date, string $time, string $usertype, string|int $userid, string $action): bool {
+    $useridStr = (string)$userid;
+    $stmt = $conn->prepare("INSERT INTO `log` (`id`, `date`, `time`, `usertype`, `userid`, `action`) VALUES (?, ?, ?, ?, ?, ?)");
+    $stmt->bind_param("isssss", $id, $date, $time, $usertype, $useridStr, $action);
+    return $stmt->execute();
+}
+
+function logEvent(mysqli $conn, string $usertype, string|int $userid, string $action): bool {
+    $id = getsl($conn, 'id', 'log');
+    $date = date('Y-m-d');
+    $time = date('H:i:s');
+    return logthis($conn, $id, $date, $time, $usertype, $userid, $action);
+}

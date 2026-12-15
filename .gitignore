@@ -1,2 +1,4 @@
 .DS_Store
 blank.php
+functions/dbconn.local.php
+*.sql.bak

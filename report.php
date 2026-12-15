@@ -1,415 +1,342 @@
 <?php
-	session_start();
-	$title = "Report";
-	$acc_code = "R01";
-	$table = true;
-	require "./functions/access.php";
-	require_once "./template/header.php";
-	require_once "./template/sidebar.php";
-	require "functions/dbconn.php";
-	require "functions/dbfunc.php";
-	require "functions/general.php";	
-	$slib = $_SESSION['loc'];
-	$cname = $_SESSION["lib"];
-?>
-<!-- MAIN CONTENT START -->
-<?php
-	if (isset($_POST['datewiseRep'])) {
-		$title = "Date wise Reports";
-		$ftime = $_POST['ftime'];
-	  $ttime = $_POST['ttime'];
-	  $fdate = $_POST['fdate'];
-	  $fdate = str_replace('/', '-', $fdate);
-	  $fdate = date("Y-m-d", strtotime($fdate));
-	  $tdate = $_POST['tdate'];
-	  $tdate = str_replace('/', '-', $tdate);
-	  $tdate = date("Y-m-d", strtotime($tdate));
-	  if ($ftime == NULL) {
-	      $ftime = "00:00:00";
-	  }else{
-	  	$ftime = date("H:i:s", strtotime($ftime));
-	  }
-	  if ($ttime == NULL) {
-	      $ttime = "23:59:59";
-	  }else{
-	  	$ttime = date("H:i:s", strtotime($ttime));
-	  }
+session_start();
+$title = "Report";
+$acc_code = "R01";
+$table = true;
+require_once __DIR__ . '/functions/access.php';
+require_once __DIR__ . '/functions/dbconn.php';
+require_once __DIR__ . '/functions/dbfunc.php';
+require_once __DIR__ . '/functions/general.php';
+require_once __DIR__ . '/functions/csrf.php';
 
-	  if($slib == "Master"){
-      $sql = "SELECT count(sl)  FROM `inout` where (entry between '$ftime' and '$ttime') and (date between '$fdate' and '$tdate') and gender='M'";
-    }else{
-      $sql = "SELECT count(sl)  FROM `inout` where (entry between '$ftime' and '$ttime') and (date between '$fdate' and '$tdate') and gender='M' and `loc`='$slib'";
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    require_csrf();
+}
+
+$slib  = $_SESSION['loc'] ?? '';
+$cname = $_SESSION['lib'] ?? 'Library';
+
+function parse_input_date(string $raw): string {
+    $clean = str_replace('/', '-', trim($raw));
+    $ts = strtotime($clean);
+    return $ts ? date('Y-m-d', $ts) : date('Y-m-d');
+}
+
+$reportType = null;
+$result     = null;
+$maleTotal  = 0;
+$femTotal   = 0;
+$visitTotal = 0;
+$fdate      = '';
+$tdate      = '';
+$usn        = '';
+
+if (isset($_POST['datewiseRep'])) {
+    $reportType = 'datewise';
+    $title = "Date wise Reports";
+    $fdate = parse_input_date($_POST['fdate'] ?? '');
+    $tdate = parse_input_date($_POST['tdate'] ?? '');
+    $ftimeRaw = trim($_POST['ftime'] ?? '');
+    $ttimeRaw = trim($_POST['ttime'] ?? '');
+    $ftime = ($ftimeRaw === '') ? '00:00:00' : date('H:i:s', strtotime($ftimeRaw));
+    $ttime = ($ttimeRaw === '') ? '23:59:59' : date('H:i:s', strtotime($ttimeRaw));
+
+    if ($slib === 'Master') {
+        $sumStmt = $conn->prepare("
+            SELECT
+                COUNT(sl) AS visits,
+                COALESCE(SUM(CASE WHEN gender = 'M' THEN 1 ELSE 0 END), 0) AS males,
+                COALESCE(SUM(CASE WHEN gender = 'F' THEN 1 ELSE 0 END), 0) AS females
+            FROM `inout`
+            WHERE (`entry` BETWEEN ? AND ?) AND (`date` BETWEEN ? AND ?)
+        ");
+        $sumStmt->bind_param("ssss", $ftime, $ttime, $fdate, $tdate);
+
+        $dataStmt = $conn->prepare("
+            SELECT * FROM `inout`
+            WHERE (`entry` BETWEEN ? AND ?) AND (`date` BETWEEN ? AND ?)
+            ORDER BY `date` ASC, `entry` ASC
+        ");
+        $dataStmt->bind_param("ssss", $ftime, $ttime, $fdate, $tdate);
+    } else {
+        $sumStmt = $conn->prepare("
+            SELECT
+                COUNT(sl) AS visits,
+                COALESCE(SUM(CASE WHEN gender = 'M' THEN 1 ELSE 0 END), 0) AS males,
+                COALESCE(SUM(CASE WHEN gender = 'F' THEN 1 ELSE 0 END), 0) AS females
+            FROM `inout`
+            WHERE (`entry` BETWEEN ? AND ?) AND (`date` BETWEEN ? AND ?) AND `loc` = ?
+        ");
+        $sumStmt->bind_param("sssss", $ftime, $ttime, $fdate, $tdate, $slib);
+
+        $dataStmt = $conn->prepare("
+            SELECT * FROM `inout`
+            WHERE (`entry` BETWEEN ? AND ?) AND (`date` BETWEEN ? AND ?) AND `loc` = ?
+            ORDER BY `date` ASC, `entry` ASC
+        ");
+        $dataStmt->bind_param("sssss", $ftime, $ttime, $fdate, $tdate, $slib);
     }
-    $result = mysqli_query($conn, $sql) or die("Invalid query: " . mysqli_error($conn));
-    $male = mysqli_fetch_row($result);
-    if($slib == "Master"){
-      $sql = "SELECT count(sl)  FROM `inout` where (entry between '$ftime' and '$ttime') and (date between '$fdate' and '$tdate') and gender='F'";
-    }else{
-      $sql = "SELECT count(sl)  FROM `inout` where (entry between '$ftime' and '$ttime') and (date between '$fdate' and '$tdate') and gender='F' and `loc`='$slib'";
+    $sumStmt->execute();
+    $sumRow = $sumStmt->get_result()->fetch_assoc();
+    $visitTotal = (int)($sumRow['visits'] ?? 0);
+    $maleTotal  = (int)($sumRow['males'] ?? 0);
+    $femTotal   = (int)($sumRow['females'] ?? 0);
+
+    $dataStmt->execute();
+    $result = $dataStmt->get_result();
+} elseif (isset($_POST['studentRep'])) {
+    $usn   = strtoupper(trim($_POST['usn'] ?? ''));
+    $title = "Report For USN: " . $usn;
+    $fdate = parse_input_date($_POST['fdate'] ?? '');
+    $tdate = parse_input_date($_POST['tdate'] ?? '');
+    $flag  = $_POST['rtype'] ?? 'Short';
+
+    if ($flag === 'Short') {
+        $reportType = 'student_short';
+        // Single atomic GROUP BY query — replaces shared tmp1 table & TRUNCATE race condition
+        if ($slib === 'Master') {
+            $stmt = $conn->prepare("
+                SELECT `date`, DAYNAME(`date`) AS dayname, SUM(GREATEST(TIME_TO_SEC(SUBTIME(`exit`, `entry`)), 0)) AS total_secs
+                FROM `inout`
+                WHERE `cardnumber` = ? AND `date` BETWEEN ? AND ?
+                GROUP BY `date`
+                ORDER BY `date` ASC
+            ");
+            $stmt->bind_param("sss", $usn, $fdate, $tdate);
+        } else {
+            $stmt = $conn->prepare("
+                SELECT `date`, DAYNAME(`date`) AS dayname, SUM(GREATEST(TIME_TO_SEC(SUBTIME(`exit`, `entry`)), 0)) AS total_secs
+                FROM `inout`
+                WHERE `cardnumber` = ? AND (`date` BETWEEN ? AND ?) AND `loc` = ?
+                GROUP BY `date`
+                ORDER BY `date` ASC
+            ");
+            $stmt->bind_param("ssss", $usn, $fdate, $tdate, $slib);
+        }
+        $stmt->execute();
+        $result = $stmt->get_result();
+    } else {
+        $reportType = 'student_detail';
+        if ($slib === 'Master') {
+            $stmt = $conn->prepare("
+                SELECT `date`, SUBTIME(`exit`, `entry`) AS duration, `exit`, `entry`, DAYNAME(`date`) AS dayname, `loc`
+                FROM `inout`
+                WHERE `cardnumber` = ? AND `date` BETWEEN ? AND ?
+                ORDER BY `date` ASC, `entry` ASC
+            ");
+            $stmt->bind_param("sss", $usn, $fdate, $tdate);
+        } else {
+            $stmt = $conn->prepare("
+                SELECT `date`, SUBTIME(`exit`, `entry`) AS duration, `exit`, `entry`, DAYNAME(`date`) AS dayname, `loc`
+                FROM `inout`
+                WHERE `cardnumber` = ? AND (`date` BETWEEN ? AND ?) AND `loc` = ?
+                ORDER BY `date` ASC, `entry` ASC
+            ");
+            $stmt->bind_param("ssss", $usn, $fdate, $tdate, $slib);
+        }
+        $stmt->execute();
+        $result = $stmt->get_result();
     }
-    $result = mysqli_query($conn, $sql) or die("Invalid query: " . mysqli_error($conn));
-    $female = mysqli_fetch_row($result);
-    if($slib == "Master"){
-      $sql = "SELECT count(sl)  FROM `inout` where (entry between '$ftime' and '$ttime') and (date between '$fdate' and '$tdate')";
-    }else{
-      $sql = "SELECT count(sl)  FROM `inout` where (entry between '$ftime' and '$ttime') and (date between '$fdate' and '$tdate') and `loc`='$slib'";
+} elseif (isset($_POST['statRep'])) {
+    $reportType = 'stat';
+    $title = "Statistical Reports";
+    $fdate = parse_input_date($_POST['fdate'] ?? '');
+    $tdate = parse_input_date($_POST['tdate'] ?? '');
+
+    // Single aggregated query — eliminates N+1 per-day/per-location query storm
+    if ($slib === 'Master') {
+        $stmt = $conn->prepare("
+            SELECT
+                `date`,
+                DAYNAME(`date`) AS dayname,
+                `loc`,
+                COALESCE(SUM(CASE WHEN `gender` = 'M' THEN 1 ELSE 0 END), 0) AS males,
+                COALESCE(SUM(CASE WHEN `gender` = 'F' THEN 1 ELSE 0 END), 0) AS females,
+                COUNT(`sl`) AS visits
+            FROM `inout`
+            WHERE `date` BETWEEN ? AND ?
+            GROUP BY `date`, `loc`
+            ORDER BY `loc` ASC, `date` ASC
+        ");
+        $stmt->bind_param("ss", $fdate, $tdate);
+    } else {
+        $stmt = $conn->prepare("
+            SELECT
+                `date`,
+                DAYNAME(`date`) AS dayname,
+                `loc`,
+                COALESCE(SUM(CASE WHEN `gender` = 'M' THEN 1 ELSE 0 END), 0) AS males,
+                COALESCE(SUM(CASE WHEN `gender` = 'F' THEN 1 ELSE 0 END), 0) AS females,
+                COUNT(`sl`) AS visits
+            FROM `inout`
+            WHERE `date` BETWEEN ? AND ? AND `loc` = ?
+            GROUP BY `date`, `loc`
+            ORDER BY `date` ASC
+        ");
+        $stmt->bind_param("sss", $fdate, $tdate, $slib);
     }
-    $result = mysqli_query($conn, $sql) or die("Invalid query: " . mysqli_error($conn));
-    $visit = mysqli_fetch_row($result);
+    $stmt->execute();
+    $result = $stmt->get_result();
+}
 
-	  if($slib == "Master"){
-	    $sql = "SELECT *  FROM `inout` where (entry between '$ftime' and '$ttime') and (date between '$fdate' and '$tdate')";
-	  }else{
-	    $sql = "SELECT *  FROM `inout` where (entry between '$ftime' and '$ttime') and (date between '$fdate' and '$tdate') and `loc`='$slib'";
-	  }
-	  $result = mysqli_query($conn, $sql) or die("Invalid query: " . mysqli_error($conn));
-	}
-
-	if (isset($_POST['studentRep'])) {
-    $usn = strtoupper($_POST['usn']);
-    $title = "Report For USN: ".$usn;
-    $fdate = $_POST['fdate'];
-    $fdate = str_replace('/', '-', $fdate);
-	  $fdate = date("Y-m-d", strtotime($fdate));
-    $tdate = $_POST['tdate'];
-    $tdate = str_replace('/', '-', $tdate);
-	  $tdate = date("Y-m-d", strtotime($tdate));
-	  $flag = $_POST['rtype'];
-
-	  if($flag == "Short"){
-	  	if($slib == "Master"){
-        $sql = "SELECT date, SUBTIME(`exit`,`entry`)  FROM `inout` WHERE `cardnumber`='$usn' AND `date` BETWEEN '$fdate' AND '$tdate'";
-      }else{
-        $sql = "SELECT date, SUBTIME(`exit`,`entry`)  FROM `inout` WHERE `cardnumber`='$usn' AND (`date` BETWEEN '$fdate' AND '$tdate') AND `loc`='$slib'";
-      }
-      $result = mysqli_query($conn, $sql) or die("Invalid query: " . mysqli_error($conn));
-      while ($row = mysqli_fetch_array($result)) {
-        $secs = strtotime($row[1]) - strtotime("00:00:00");
-        $query = "INSERT INTO `tmp1` (`date`, `secs`) VALUES ('".$row[0]."', '".$secs."');";
-        $res = mysqli_query($conn, $query) or die("Invalid query: " . mysqli_error($conn));
-      }
-      $sql = "SELECT date, DAYNAME(`DATE`), SUM(`secs`) FROM `tmp1` GROUP BY date";
-      $result = mysqli_query($conn, $sql) or die("Invalid query: " . mysqli_error($conn));
-	  } 
-
-	  if($flag == "Detail"){
-	  	if($slib=="Master"){
-      	$sql = "SELECT date, SUBTIME(`exit`,`entry`), `exit`, `entry`, DAYNAME(`DATE`), `loc`  FROM `inout` WHERE `cardnumber`='$usn' AND `date` between '$fdate' and '$tdate'";
-      }else{
-      	$sql = "SELECT date, SUBTIME(`exit`,`entry`), `exit`, `entry`, DAYNAME(`DATE`), `loc`  FROM `inout` WHERE `cardnumber`='$usn' AND (`date` between '$fdate' and '$tdate') and `loc`='$slib'";
-      }
-      $result = mysqli_query($conn, $sql) or die("Invalid query: " . mysqli_error($conn));
-	  } 
-
-	}
-
-	if (isset($_POST['statRep'])) {
-		$fdate = $_POST['fdate'];
-    $fdate = str_replace('/', '-', $fdate);
-	  $fdate = date("Y-m-d", strtotime($fdate));
-    $tdate = $_POST['tdate'];
-    $tdate = str_replace('/', '-', $tdate);
-	  $tdate = date("Y-m-d", strtotime($tdate));
-	  $idate = $fdate;
-	}
-
-
+require_once __DIR__ . '/template/header.php';
+require_once __DIR__ . '/template/sidebar.php';
 ?>
 <div class="content" style="min-height: calc(100vh - 160px);">
-	<div class="container-fluid">
-	  <div class="row">
-    	<?php
-    		if (isset($_POST['datewiseRep'])) {
-    	?>
-    	<div class="col-md-12">
-	    	<div class="card">
-				  <div class="card-header card-header-info card-header-icon">
-				    <div class="card-icon">
-				      <i class="material-icons">assignment</i>
-				    </div>
-				    <h4 class="card-title"><?php echo $title; ?></h4>
-				  </div>
-				  <div class="card-body">
-				  	<table id="datatables" class="table table-striped table-no-bordered table-hover" cellspacing="0" width="100%" style="width:100%">
-			        <thead>
-			          <tr>
-	                <th>USN</th>  
-	                <th>Name</th>
-	                <th>Date</th>  
-	                <th>Entry</th>
-	                <th>Exit</th>
-	                <th>Loaction</th>
-	                <th>Category</th>
-	                <th>Branch</th>
-			          </tr>
-			        </thead>
-			        <tbody>
-			        	<?php
-			        		echo "<script type='text/javascript'>var printMsg = '".$_SESSION['lib']." Datewise Inout System Report From ".$fdate." To ".$tdate."';</script>";
-	                while ($row = mysqli_fetch_array($result)) {
-	              ?>
-	              	<tr>
-	                  <td><?php echo $row['cardnumber']; ?></td>
-	                  <td><?php echo $row['name']; ?></td>
-	                  <td><?php echo $row['date']; ?></td>
-	                	<td><?php echo $row['entry']; ?></td>
-	                	<td><?php echo $row['exit']; ?></td>
-	                	<td><?php echo $row['loc']; ?></td>
-	                	<td><?php echo $row['cc']; ?></td>
-	                	<td><?php echo $row['branch']; ?></td>
-	                </tr>
-	              <?php
-	                }
-			        	?>
-			        	<tr>
-			        		<td>Total</td>
-			        		<td><?php echo $visit[0]; ?></td>
-			        		<td>Male</td>
-			      			<td><?php echo $male[0]; ?></td>
-			   					<td>Female</td>
-			   					<td><?php echo $female[0]; ?></td>
-			   					<td></td>
-			   					<td></td>
-			   				</tr>
-			        </tbody>
-			        <tfoot>
-		            <tr>
-	                <th></th>
-	                <th></th>
-	                <th></th>
-	                <th></th>
-	                <th></th>
-	                <th></th>
-	                <th></th>
-	                <th></th>
-		            </tr>
-		        	</tfoot>
-			      </table>
-				  </div>
-				</div>
-			</div>
-			<?php
-				} 
-				if (isset($flag) && $flag == "Short")  {
-			?>
-					<div class="col-md-6 ml-auto mr-auto">
-						<div class="card">
-						  <div class="card-header card-header-info card-header-icon">
-						    <div class="card-icon">
-						      <i class="material-icons">assignment</i>
-						    </div>
-						    <h4 class="card-title"><?php echo $title; ?></h4>
-						  </div>
-						  <div class="card-body">
-						  	<table id="datatables" class="table table-striped table-no-bordered table-hover" cellspacing="0" width="100%" style="width:100%">
-					        <thead>
-					          <tr>
-		                  <th>Date</th>  
-		                  <th>Day</th>
-		                  <th>Total Hours</th>  
-					          </tr>
-					        </thead>
-					        <tbody>
-					        	<?php
-					        		echo "<script type='text/javascript'>var printMsg = '".$_SESSION['lib']." Short Datewise Student Report For ".$usn." From ".$fdate." To ".$tdate."';</script>";
-		                  while ($row = mysqli_fetch_array($result)) {
-		                    $time = "00:00:00";
-		                    $tot = date("H:i", strtotime($time) + $row[2]);
-		                ?>
-		                	<tr>
-		                    <td><?php echo $row[0]; ?></td>
-		                    <td><?php echo $row[1]; ?></td>
-		                    <td><?php echo $tot; ?> Hours</td>
-		                  </tr>
-		                <?php
-		                  } 
-		                  $sql = "TRUNCATE TABLE `tmp1`;";
-		                  $result = mysqli_query($conn, $sql) or die("Invalid query: " . mysqli_error($conn));
-					        	?>
-					        </tbody>
-					        <tfoot>
-				            <tr>
-			                <th></th>
-			                <th></th>
-			                <th></th>
-				            </tr>
-				        	</tfoot>
-					      </table>
-						  </div>
-						</div>
-					</div>
-			<?php
-				} 
-				if (isset($flag) && $flag == "Detail")  {
-			?>
-				<div class="col-md-12">
-					<div class="card">
-					  <div class="card-header card-header-info card-header-icon">
-					    <div class="card-icon">
-					      <i class="material-icons">assignment</i>
-					    </div>
-					    <h4 class="card-title">Detailed <?php echo $title; ?></h4>
-					  </div>
-					  <div class="card-body">
-					  	<table id="datatables" class="table table-striped table-no-bordered table-hover" cellspacing="0" width="100%" style="width:100%">
-				        <thead>
-				          <tr>
-		                <th>Date</th>  
-		                <th>Day</th>
-		                <th>Entry</th>  
-		                <th>Exit</th>
-		                <th>Total Time</th>
-		                <th>Location</th>
-				          </tr>
-				        </thead>
-				        <tbody>
-				        	<?php
-				        		echo "<script type='text/javascript'>var printMsg = '".$_SESSION['lib']." Detailed Inout System Report for ".$usn." From ".$fdate." To ".$tdate."';</script>";
-		                while ($row = mysqli_fetch_array($result)) {
-		              ?>
-		              	<tr>
-		                  <td><?php echo $row[0]; ?></td>
-		                  <td><?php echo $row[4]; ?></td>
-		                  <td><?php echo $row[3]; ?></td>
-		                	<td><?php echo $row[2]; ?></td>
-		                	<td><?php echo $row[1]; ?></td>
-		                	<td><?php echo $row[5]; ?></td>
-		                </tr>
-		              <?php
-		                } 
-				        	?>
-				        </tbody>
-				        <tfoot>
-			            <tr>
-		                <th></th>
-		                <th></th>
-		                <th></th>
-		                <th></th>
-		                <th></th>
-		                <th></th>
-			            </tr>
-			        	</tfoot>
-				      </table>
-					  </div>
-					</div>
-				</div>
-			<?php
-				}
-				if (isset($_POST['statRep'])) {
-			?>
-				<div class="col-md-8 ml-auto mr-auto">
-					<div class="card">
-					  <div class="card-header card-header-info card-header-icon">
-					    <div class="card-icon">
-					      <i class="material-icons">assignment</i>
-					    </div>
-					    <h4 class="card-title">Statistical Reports</h4>
-					  </div>
-					  <div class="card-body">
-					  	<table id="datatables" class="table table-striped table-no-bordered table-hover" cellspacing="0" width="100%" style="width:100%">
-				        <thead>
-				          <tr>
-		                <th>Date</th>  
-		                <th>Day</th>
-		                <th>Boys</th>  
-		                <th>Girls</th>
-		                <th>Visits</th>
-		                <th>Location</th>
-				          </tr>
-				        </thead>
-				        <tbody>
-				        	<?php
-				        		echo "<script type='text/javascript'>var printMsg = '".$_SESSION['lib']." Statistical Inout System Report From ".$fdate." To ".$tdate."';</script>";
-
-				        		if($slib=="Master"){
-                      $query = "SELECT * FROM `loc`";
-                      $res = mysqli_query($conn, $query) or die("Invalid Query:".mysqli_error($conn));
-                      while($row=mysqli_fetch_array($res)){
-                        do{
-                          $sql = "SELECT count(sl), DAYNAME('$idate') FROM `inout` WHERE `date` = '$idate' AND `gender`='M' AND `loc`='$row[1]'";
-                          $result = mysqli_query($conn, $sql) or die("Invalid query1: " . mysqli_error($conn));
-                          $male = mysqli_fetch_row($result);
-                          $sql = "SELECT count(sl)  FROM `inout` WHERE `date` = '$idate' AND `gender`='F' AND `loc`='$row[1]'";
-                          $result = mysqli_query($conn, $sql) or die("Invalid query2: " . mysqli_error($conn));
-                          $female = mysqli_fetch_row($result);
-                          $sql = "SELECT count(sl)  FROM `inout` WHERE `date` = '$idate' AND `loc`='$row[1]'";
-                          $result = mysqli_query($conn, $sql) or die("Invalid query3: " . mysqli_error($conn));
-                          $visit = mysqli_fetch_row($result);
-                          if($visit[0] != '0'){
-                          	echo "<tr><td>".$idate."</td><td> ".$male[1]."</td><td>".$male[0]." </td><td>".$female['0']."</td><td> ".$visit['0']."</td><td>".$row[1]."</td></tr>"; 
-                          }
-                          $idate=date_create("$idate");
-                          date_add($idate,date_interval_create_from_date_string("1 days"));
-                          $idate = date_format($idate,"Y-m-d");
-                        }while ($idate<=$tdate);
-                        $idate=$fdate;
-	                    }
-	                  }else{
-	                    do{
-	                      $sql = "SELECT count(sl), DAYNAME('$idate') FROM `inout` WHERE `date` = '$idate' AND `gender`='M' AND `loc`='$slib'";
-	                      $result = mysqli_query($conn, $sql) or die("Invalid query1: " . mysqli_error($conn));
-	                      $male = mysqli_fetch_row($result);
-	                      $sql = "SELECT count(sl)  FROM `inout` WHERE `date` = '$idate' AND `gender`='F' AND `loc`='$slib'";
-	                      $result = mysqli_query($conn, $sql) or die("Invalid query2: " . mysqli_error($conn));
-	                      $female = mysqli_fetch_row($result);
-	                      $sql = "SELECT count(sl)  FROM `inout` WHERE `date` = '$idate' AND `loc`='$slib'";
-	                      $result = mysqli_query($conn, $sql) or die("Invalid query3: " . mysqli_error($conn));
-	                      $visit = mysqli_fetch_row($result);
-	                      if($visit[0] != '0'){
-	                      	echo "<tr><td>".$idate."</td><td> ".$male[1]."</td><td>".$male[0]." </td><td>".$female['0']."</td><td> ".$visit['0']."</td><td>".$_SESSION['loc']."</td></tr>"; 
-	                    	}
-	                      $idate=date_create("$idate");
-	                      date_add($idate,date_interval_create_from_date_string("1 days"));
-	                      $idate = date_format($idate,"Y-m-d");
-	                    }while ($idate<=$tdate);
-	                  }
-
-	                  if($slib=="Master"){
-                      $sql = "SELECT count(sl)  FROM `inout` where (date between '$fdate' and '$tdate') and gender='M'";
-                    }else{
-                      $sql = "SELECT count(sl)  FROM `inout` where (date between '$fdate' and '$tdate') and gender='M' and `loc`='$slib'";
-                    }
-                    $result = mysqli_query($conn, $sql) or die("Invalid query: " . mysqli_error($conn));
-                    $male = mysqli_fetch_row($result);
-                    if($slib=="Master"){
-                      $sql = "SELECT count(sl)  FROM `inout` where (date between '$fdate' and '$tdate') and gender='F'";
-                    }else{
-                      $sql = "SELECT count(sl)  FROM `inout` where (date between '$fdate' and '$tdate') and gender='F' and `loc`='$slib'";
-                    }
-                    $result = mysqli_query($conn, $sql) or die("Invalid query: " . mysqli_error($conn));
-                    $female = mysqli_fetch_row($result);
-                    if($slib=="Master"){
-                      $sql = "SELECT count(sl)  FROM `inout` where (date between '$fdate' and '$tdate')";
-                    }else{
-                      $sql = "SELECT count(sl)  FROM `inout` where (date between '$fdate' and '$tdate') and `loc`='$slib'";
-                    }
-                    $result = mysqli_query($conn, $sql) or die("Invalid query: " . mysqli_error($conn));
-                    $visit = mysqli_fetch_row($result);
-                    echo "<tr><td> Total </td><td> - </td><td> " . $male[0] . " </td><td> " . $female[0] . "</td><td> " . $visit[0] . "</td><td> - </td></tr>";
-		              ?>
-				        </tbody>
-				        <tfoot>
-			            <tr>
-		                <th></th>
-		                <th></th>
-		                <th></th>
-		                <th></th>
-		                <th></th>
-		                <th></th>
-			            </tr>
-			        	</tfoot>
-				      </table>
-					  </div>
-					</div>
-				</div>
-			<?php
-				} 
-			?>
-	  </div>              
-	</div>
+  <div class="container-fluid">
+    <div class="row">
+      <?php if ($reportType === 'datewise' && $result): ?>
+        <?php $printMsg = "$cname Datewise Inout System Report From $fdate To $tdate"; ?>
+        <script>var printMsg = <?php echo json_encode($printMsg); ?>;</script>
+        <div class="col-md-12">
+          <div class="card">
+            <div class="card-header card-header-info card-header-icon">
+              <div class="card-icon"><i class="material-icons">assignment</i></div>
+              <h4 class="card-title"><?php echo e($title); ?> (<?php echo e($fdate); ?> to <?php echo e($tdate); ?>)</h4>
+            </div>
+            <div class="card-body">
+              <table id="datatables" class="table table-striped table-no-bordered table-hover" cellspacing="0" width="100%">
+                <thead>
+                  <tr>
+                    <th>USN</th><th>Name</th><th>Date</th><th>Entry</th><th>Exit</th><th>Location</th><th>Category</th><th>Branch</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <?php while ($row = $result->fetch_assoc()): ?>
+                    <tr>
+                      <td><?php echo e($row['cardnumber']); ?></td>
+                      <td><?php echo e($row['name']); ?></td>
+                      <td><?php echo e($row['date']); ?></td>
+                      <td><?php echo e($row['entry']); ?></td>
+                      <td><?php echo e($row['exit']); ?></td>
+                      <td><?php echo e($row['loc']); ?></td>
+                      <td><?php echo e($row['cc']); ?></td>
+                      <td><?php echo e($row['branch']); ?></td>
+                    </tr>
+                  <?php endwhile; ?>
+                  <tr>
+                    <td><strong>Total</strong></td><td><strong><?php echo $visitTotal; ?></strong></td>
+                    <td><strong>Male</strong></td><td><strong><?php echo $maleTotal; ?></strong></td>
+                    <td><strong>Female</strong></td><td><strong><?php echo $femTotal; ?></strong></td>
+                    <td></td><td></td>
+                  </tr>
+                </tbody>
+                <tfoot><tr><th></th><th></th><th></th><th></th><th></th><th></th><th></th><th></th></tr></tfoot>
+              </table>
+            </div>
+          </div>
+        </div>
+      <?php elseif ($reportType === 'student_short' && $result): ?>
+        <?php $printMsg = "$cname Short Datewise Student Report For $usn From $fdate To $tdate"; ?>
+        <script>var printMsg = <?php echo json_encode($printMsg); ?>;</script>
+        <div class="col-md-8 ml-auto mr-auto">
+          <div class="card">
+            <div class="card-header card-header-info card-header-icon">
+              <div class="card-icon"><i class="material-icons">assignment</i></div>
+              <h4 class="card-title"><?php echo e($title); ?></h4>
+            </div>
+            <div class="card-body">
+              <table id="datatables" class="table table-striped table-no-bordered table-hover" cellspacing="0" width="100%">
+                <thead><tr><th>Date</th><th>Day</th><th>Total Hours</th></tr></thead>
+                <tbody>
+                  <?php while ($row = $result->fetch_assoc()): ?>
+                    <?php
+                    $secs = (int)$row['total_secs'];
+                    $hours = intdiv($secs, 3600);
+                    $mins  = intdiv($secs % 3600, 60);
+                    $tot   = sprintf('%02d:%02d', $hours, $mins);
+                    ?>
+                    <tr>
+                      <td><?php echo e($row['date']); ?></td>
+                      <td><?php echo e($row['dayname']); ?></td>
+                      <td><?php echo e($tot); ?> Hours</td>
+                    </tr>
+                  <?php endwhile; ?>
+                </tbody>
+                <tfoot><tr><th></th><th></th><th></th></tr></tfoot>
+              </table>
+            </div>
+          </div>
+        </div>
+      <?php elseif ($reportType === 'student_detail' && $result): ?>
+        <?php $printMsg = "$cname Detailed Inout System Report for $usn From $fdate To $tdate"; ?>
+        <script>var printMsg = <?php echo json_encode($printMsg); ?>;</script>
+        <div class="col-md-12">
+          <div class="card">
+            <div class="card-header card-header-info card-header-icon">
+              <div class="card-icon"><i class="material-icons">assignment</i></div>
+              <h4 class="card-title">Detailed <?php echo e($title); ?></h4>
+            </div>
+            <div class="card-body">
+              <table id="datatables" class="table table-striped table-no-bordered table-hover" cellspacing="0" width="100%">
+                <thead><tr><th>Date</th><th>Day</th><th>Entry</th><th>Exit</th><th>Total Time</th><th>Location</th></tr></thead>
+                <tbody>
+                  <?php while ($row = $result->fetch_assoc()): ?>
+                    <tr>
+                      <td><?php echo e($row['date']); ?></td>
+                      <td><?php echo e($row['dayname']); ?></td>
+                      <td><?php echo e($row['entry']); ?></td>
+                      <td><?php echo e($row['exit']); ?></td>
+                      <td><?php echo e($row['duration']); ?></td>
+                      <td><?php echo e($row['loc']); ?></td>
+                    </tr>
+                  <?php endwhile; ?>
+                </tbody>
+                <tfoot><tr><th></th><th></th><th></th><th></th><th></th><th></th></tr></tfoot>
+              </table>
+            </div>
+          </div>
+        </div>
+      <?php elseif ($reportType === 'stat' && $result): ?>
+        <?php $printMsg = "$cname Statistical Inout System Report From $fdate To $tdate"; ?>
+        <script>var printMsg = <?php echo json_encode($printMsg); ?>;</script>
+        <div class="col-md-10 ml-auto mr-auto">
+          <div class="card">
+            <div class="card-header card-header-info card-header-icon">
+              <div class="card-icon"><i class="material-icons">assignment</i></div>
+              <h4 class="card-title">Statistical Reports (<?php echo e($fdate); ?> to <?php echo e($tdate); ?>)</h4>
+            </div>
+            <div class="card-body">
+              <table id="datatables" class="table table-striped table-no-bordered table-hover" cellspacing="0" width="100%">
+                <thead><tr><th>Date</th><th>Day</th><th>Boys</th><th>Girls</th><th>Visits</th><th>Location</th></tr></thead>
+                <tbody>
+                  <?php
+                  while ($row = $result->fetch_assoc()):
+                      $maleTotal  += (int)$row['males'];
+                      $femTotal   += (int)$row['females'];
+                      $visitTotal += (int)$row['visits'];
+                  ?>
+                    <tr>
+                      <td><?php echo e($row['date']); ?></td>
+                      <td><?php echo e($row['dayname']); ?></td>
+                      <td><?php echo (int)$row['males']; ?></td>
+                      <td><?php echo (int)$row['females']; ?></td>
+                      <td><?php echo (int)$row['visits']; ?></td>
+                      <td><?php echo e($row['loc']); ?></td>
+                    </tr>
+                  <?php endwhile; ?>
+                  <tr>
+                    <td><strong>Total</strong></td><td>-</td>
+                    <td><strong><?php echo $maleTotal; ?></strong></td>
+                    <td><strong><?php echo $femTotal; ?></strong></td>
+                    <td><strong><?php echo $visitTotal; ?></strong></td>
+                    <td>-</td>
+                  </tr>
+                </tbody>
+                <tfoot><tr><th></th><th></th><th></th><th></th><th></th><th></th></tr></tfoot>
+              </table>
+            </div>
+          </div>
+        </div>
+      <?php else: ?>
+        <div class="col-md-12">
+          <div class="alert alert-info">Please select a report from <a href="reports.php">Reports</a>.</div>
+        </div>
+      <?php endif; ?>
+    </div>
+  </div>
 </div>
 <!-- MAIN CONTENT ENDS -->
 <?php
-	require_once "./template/footer.php";
-
+require_once __DIR__ . '/template/footer.php';
 ?>

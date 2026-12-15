@@ -1,83 +1,77 @@
 <?php
 session_start();
-require '../../functions/dbconn.php';
-require '../../functions/dbfunc.php';
-require '../../functions/general.php';
 
-$userid = $_SESSION['user_id'] ?? null;
-$date = date('Y-m-d');
-$time = date('His'); // Use time in 24-hour format without colons
+require_once __DIR__ . '/../../functions/dbconn.php';
+require_once __DIR__ . '/../../functions/dbfunc.php';
+require_once __DIR__ . '/../../functions/general.php';
+require_once __DIR__ . '/../../functions/access.php';
+
+// Restrict database backup downloads to users with R01 permission
+$userAccess = $_SESSION['user_access'] ?? [];
+if (!in_array('R01', $userAccess, true)) {
+    header('Location: ../../index.php');
+    exit();
+}
+
+$userid   = $_SESSION['user_id'] ?? 0;
 $usertype = $_SESSION['user_role'] ?? 'Guest';
+$date     = date('Y-m-d');
+$timeSlug = date('His');
 
-$conn->set_charset("utf8mb4");
+$conn->set_charset('utf8mb4');
 
-// Get All Table Names From the Database
+// Get all table names from the database
 $tables = [];
-$sql = "SHOW TABLES";
-$result = mysqli_query($conn, $sql);
-
-while ($row = mysqli_fetch_row($result)) {
+$result = $conn->query('SHOW TABLES');
+while ($row = $result->fetch_row()) {
     $tables[] = $row[0];
 }
 
-$sqlScript = "";
+$sqlScript = "-- In Out Management System Database Backup\n";
+$sqlScript .= "-- Generated: " . date('Y-m-d H:i:s') . "\n\n";
+$sqlScript .= "SET FOREIGN_KEY_CHECKS=0;\n\n";
+
 foreach ($tables as $table) {
-    // Prepare SQL script for creating table structure
-    $query = "SHOW CREATE TABLE `$table`";
-    $result = mysqli_query($conn, $query);
-    $row = mysqli_fetch_row($result);
+    $escapedTable = str_replace('`', '``', $table);
+    $resCreate = $conn->query("SHOW CREATE TABLE `$escapedTable`");
+    $rowCreate = $resCreate->fetch_row();
 
-    $sqlScript .= "\n\n" . $row[1] . ";\n\n";
+    $sqlScript .= "DROP TABLE IF EXISTS `$escapedTable`;\n";
+    $sqlScript .= $rowCreate[1] . ";\n\n";
 
-    // Dump data for each table
-    $query = "SELECT * FROM `$table`";
-    $result = mysqli_query($conn, $query);
-    $columnCount = mysqli_num_fields($result);
+    $resData = $conn->query("SELECT * FROM `$escapedTable`");
+    $columnCount = $resData->field_count;
 
-    while ($row = mysqli_fetch_row($result)) {
-        $sqlScript .= "INSERT INTO `$table` VALUES(";
+    while ($row = $resData->fetch_row()) {
+        $sqlScript .= "INSERT INTO `$escapedTable` VALUES(";
+        $values = [];
         for ($j = 0; $j < $columnCount; $j++) {
-            if (isset($row[$j])) {
-                $sqlScript .= "'" . mysqli_real_escape_string($conn, $row[$j]) . "'";
+            if ($row[$j] !== null) {
+                $values[] = "'" . $conn->real_escape_string($row[$j]) . "'";
             } else {
-                $sqlScript .= "NULL";
-            }
-            if ($j < ($columnCount - 1)) {
-                $sqlScript .= ',';
+                $values[] = 'NULL';
             }
         }
-        $sqlScript .= ");\n";
+        $sqlScript .= implode(',', $values) . ");\n";
     }
-
     $sqlScript .= "\n";
 }
 
-$appver = "5v";
+$sqlScript .= "SET FOREIGN_KEY_CHECKS=1;\n";
 
-if (!empty($sqlScript)) {
-    // Save the SQL script to a backup file
-    $backup_file_name = "{$appver}_backup_{$date}_{$time}.sql";
-    file_put_contents($backup_file_name, $sqlScript);
+// Log backup BEFORE sending headers/exiting
+logEvent($conn, $usertype, $userid, 'Database Backup Done');
 
-    // Download the SQL backup file
-    header('Content-Description: File Transfer');
-    header('Content-Type: application/sql');
-    header('Content-Disposition: attachment; filename="' . basename($backup_file_name) . '"');
-    header('Content-Transfer-Encoding: binary');
-    header('Expires: 0');
-    header('Cache-Control: must-revalidate');
-    header('Pragma: public');
-    header('Content-Length: ' . filesize($backup_file_name));
-    readfile($backup_file_name);
+$backupFileName = "inout_v6_backup_{$date}_{$timeSlug}.sql";
 
-    // Delete the backup file from the server
-    unlink($backup_file_name);
+header('Content-Description: File Transfer');
+header('Content-Type: application/sql; charset=utf-8');
+header('Content-Disposition: attachment; filename="' . $backupFileName . '"');
+header('Content-Transfer-Encoding: binary');
+header('Expires: 0');
+header('Cache-Control: must-revalidate');
+header('Pragma: public');
+header('Content-Length: ' . strlen($sqlScript));
 
-    exit;
-}
-
-// Log the backup action
-$logid = getsl($conn, "id", "log");
-logthis($conn, $logid, $date, $time, $usertype, $userid, "Database Backup Done");
-
-?>
+echo $sqlScript;
+exit();
